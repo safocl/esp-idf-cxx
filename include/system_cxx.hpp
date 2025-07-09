@@ -32,7 +32,7 @@ protected:
     constexpr StrongValue(ValueT value_arg) : value(value_arg) { }
 
     template<typename RawType = ValueT>
-    RawType get_value() const {
+    constexpr RawType get_value() const {
         return static_cast<RawType>(value);
     }
 
@@ -51,12 +51,12 @@ protected:
 public:
     using StrongValue<ValueT>::get_value;
 
-    bool operator==(const StrongValueComparable<ValueT> &other_gpio) const
+    constexpr bool operator==(const StrongValueComparable<ValueT> &other_gpio) const
     {
         return get_value() == other_gpio.get_value();
     }
 
-    bool operator!=(const StrongValueComparable<ValueT> &other_gpio) const
+    constexpr bool operator!=(const StrongValueComparable<ValueT> &other_gpio) const
     {
         return get_value() != other_gpio.get_value();
     }
@@ -70,26 +70,26 @@ namespace idf {
 template<typename ValueT>
 class StrongValueOrdered : public StrongValueComparable<ValueT> {
 public:
-    StrongValueOrdered(ValueT value) : StrongValueComparable<ValueT>(value) { }
+    constexpr StrongValueOrdered(ValueT value) : StrongValueComparable<ValueT>(value) { }
 
     using StrongValueComparable<ValueT>::get_value;
 
-    bool operator>(const StrongValueOrdered<ValueT> &other) const
+    constexpr bool operator>(const StrongValueOrdered<ValueT> &other) const
     {
         return get_value() > other.get_value();
     }
 
-    bool operator<(const StrongValueOrdered<ValueT> &other) const
+    constexpr bool operator<(const StrongValueOrdered<ValueT> &other) const
     {
         return get_value() < other.get_value();
     }
 
-    bool operator>=(const StrongValueOrdered<ValueT> &other) const
+    constexpr bool operator>=(const StrongValueOrdered<ValueT> &other) const
     {
         return get_value() >= other.get_value();
     }
 
-    bool operator<=(const StrongValueOrdered<ValueT> &other) const
+    constexpr bool operator<=(const StrongValueOrdered<ValueT> &other) const
     {
         return get_value() <= other.get_value();
     }
@@ -100,29 +100,29 @@ public:
  */
 class Frequency : public StrongValueOrdered<size_t> {
 public:
-    explicit Frequency(size_t frequency) : StrongValueOrdered<size_t>(frequency)
+    constexpr explicit Frequency(size_t frequency) : StrongValueOrdered<size_t>(frequency)
     {
         if (frequency == 0) {
             throw ESPException(ESP_ERR_INVALID_ARG);
         }
     }
 
-    Frequency(const Frequency&) = default;
-    Frequency &operator=(const Frequency&) = default;
+    constexpr Frequency(const Frequency&) = default;
+    constexpr Frequency &operator=(const Frequency&) = default;
 
     using StrongValueOrdered<size_t>::get_value;
 
-    static Frequency Hz(size_t frequency)
+    static constexpr Frequency Hz(size_t frequency)
     {
         return Frequency(frequency);
     }
 
-    static Frequency KHz(size_t frequency)
+    static constexpr Frequency KHz(size_t frequency)
     {
         return Frequency(frequency * 1000);
     }
 
-    static Frequency MHz(size_t frequency)
+    static constexpr Frequency MHz(size_t frequency)
     {
         return Frequency(frequency * 1000 * 1000);
     }
@@ -133,9 +133,9 @@ public:
  */
 class QueueSize {
 public:
-    explicit QueueSize(size_t q_size) : queue_size(q_size) { }
+    constexpr explicit QueueSize(size_t q_size) : queue_size(q_size) { }
 
-    size_t get_size()
+    constexpr size_t get_size()
     {
         return queue_size;
     }
