@@ -11,6 +11,8 @@
 #include "esp_exception.hpp"
 #include "system_cxx.hpp"
 
+#include <driver/gpio.h>
+
 namespace idf {
 
 /**
@@ -39,14 +41,14 @@ esp_err_t check_gpio_drive_strength(uint32_t strength) noexcept;
  * See also the template class \c StrongValue.
  */
 template<typename GPIONumFinalType>
-class GPIONumBase final : public StrongValueComparable<uint32_t> {
+class GPIONumBase final : public StrongValueComparable<std::underlying_type_t<gpio_num_t>> {
 public:
     /**
      * @brief Create a numerical pin number representation and make sure it's correct.
      *
      * @throw GPIOException if the number does not reflect a valid GPIO number on the current hardware.
      */
-    explicit GPIONumBase(uint32_t pin) : StrongValueComparable<uint32_t>(pin)
+    explicit GPIONumBase(uint32_t pin) : StrongValueComparable(pin)
     {
         esp_err_t pin_check_result = check_gpio_pin_num(pin);
         if (pin_check_result != ESP_OK) {
@@ -54,8 +56,12 @@ public:
         }
     }
 
-    using StrongValueComparable<uint32_t>::operator==;
-    using StrongValueComparable<uint32_t>::operator!=;
+    using StrongValueComparable::operator==;
+    using StrongValueComparable::operator!=;
+
+    operator gpio_num_t(){
+        return static_cast<gpio_num_t>(get_value());
+    }
 };
 
 /**
