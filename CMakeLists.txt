@@ -1,7 +1,7 @@
 idf_build_get_property(target IDF_TARGET)
 
 set(srcs "esp_timer_cxx.cpp" "esp_exception.cpp" "gpio_cxx.cpp" "i2c_cxx.cpp" "spi_cxx.cpp" "spi_host_cxx.cpp")
-set(requires "esp_timer")
+set(requires "esp_timer esp_driver_gpio esp_driver_spi esp_driver_i2c")
 
 if(NOT ${target} STREQUAL "linux")
     list(APPEND srcs
