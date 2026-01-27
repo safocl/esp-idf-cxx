@@ -55,28 +55,85 @@ I2CAddress::I2CAddress(uint8_t addr) : StrongValueComparable<uint8_t> (addr)
 }
 
 void I2CMasterDevice:: transmit(const std::span<const std::byte> writeBuffer, std::chrono::milliseconds xFerTimeout){
-    CHECK_THROW(i2c_master_transmit(deviceHandle.get(), reinterpret_cast<const std::uint8_t*>(writeBuffer.data()), writeBuffer.size(), xFerTimeout.count()));
+    CHECK_THROW(i2c_master_transmit(handle.get(), reinterpret_cast<const std::uint8_t*>(writeBuffer.data()), writeBuffer.size(), xFerTimeout.count()));
 }
 
 void I2CMasterDevice:: multiBufferTransmit(const std::span<i2c_master_transmit_multi_buffer_info_t> writeBuffers, std::chrono::milliseconds xFerTimeout){
-    CHECK_THROW(i2c_master_multi_buffer_transmit(deviceHandle.get(), writeBuffers.data(), writeBuffers.size(), xFerTimeout.count()));
+    CHECK_THROW(i2c_master_multi_buffer_transmit(handle.get(), writeBuffers.data(), writeBuffers.size(), xFerTimeout.count()));
 }
 
 void I2CMasterDevice:: transmitReceive(const std::span<const std::byte> writeBuffer, std::span<std::byte> readBuffer, std::chrono::milliseconds xFerTimeout){
-    CHECK_THROW(i2c_master_transmit_receive(deviceHandle.get(), reinterpret_cast<const std::uint8_t*>(writeBuffer.data()), writeBuffer.size(), reinterpret_cast<std::uint8_t*>(readBuffer.data()), readBuffer.size(), xFerTimeout.count()));
+    CHECK_THROW(i2c_master_transmit_receive(handle.get(), reinterpret_cast<const std::uint8_t*>(writeBuffer.data()), writeBuffer.size(), reinterpret_cast<std::uint8_t*>(readBuffer.data()), readBuffer.size(), xFerTimeout.count()));
 }
 
 void I2CMasterDevice:: receive(std::span<std::byte> readBuffer, std::chrono::milliseconds xFerTimeout){
-    CHECK_THROW(i2c_master_receive(deviceHandle.get(), reinterpret_cast<std::uint8_t*>(readBuffer.data()), readBuffer.size(), xFerTimeout.count()));
+    CHECK_THROW(i2c_master_receive(handle.get(), reinterpret_cast<std::uint8_t*>(readBuffer.data()), readBuffer.size(), xFerTimeout.count()));
 }
 
 void I2CMasterDevice::changeAddress(I2CAddress address, std::chrono::milliseconds xFerTimeout){
-    CHECK_THROW(i2c_master_device_change_address(deviceHandle.get(), address.get_value(), xFerTimeout.count()));
+    CHECK_THROW(i2c_master_device_change_address(handle.get(), address.get_value(), xFerTimeout.count()));
 }
 
 void I2CMasterDevice::executeDefinedOperations(std::span<i2c_operation_job_t> operations, std::chrono::milliseconds xFerTimeout){
-    CHECK_THROW(i2c_master_execute_defined_operations(deviceHandle.get(), operations.data(), operations.size(), xFerTimeout.count()));
+    CHECK_THROW(i2c_master_execute_defined_operations(handle.get(), operations.data(), operations.size(), xFerTimeout.count()));
 }
+
+
+#if CONFIG_SOC_I2C_SUPPORT_SLAVE
+
+I2CSlaveDevice::I2CSlaveDevice(I2CPort port,
+                   SDA_GPIO sdaIoNum,
+                   SCL_GPIO sclIoNum,
+                   i2c_clock_source_t clkSource,
+                   uint32_t sendBufDepth,
+                   uint32_t receiveBufDepth,
+                   I2CAddress addr,
+                   i2c_addr_bit_len_t addrBitLen,
+                   int intrPriority,
+                   bool enableInternalPullup,
+                   bool allowPd
+#if SOC_I2C_SLAVE_SUPPORT_BROADCAST
+                   ,uint32_t broadcast_en
+#endif
+                   )
+    : handle([=]{
+            i2c_slave_dev_handle_t h;
+
+            const i2c_slave_config_t c {
+                   static_cast<i2c_port_num_t>(port),
+                   static_cast<gpio_num_t>(sdaIoNum.get_value()),
+                   static_cast<gpio_num_t>(sclIoNum.get_value()),
+                   clkSource,
+                   sendBufDepth,
+                   receiveBufDepth,
+                   addr.get_value(),
+                   addrBitLen,
+                   intrPriority,
+                   {
+                       enableInternalPullup,
+                       allowPd
+#if SOC_I2C_SLAVE_SUPPORT_BROADCAST
+                       ,broadcast_en
+#endif
+                   }
+            };
+
+            CHECK_THROW(i2c_new_slave_device(&c, &h));
+
+            return h;
+            }(), [](i2c_slave_dev_handle_t h){CHECK_THROW(i2c_del_slave_device(h));})
+{}
+
+
+std::uint32_t I2CSlaveDevice::write(std::span<const std::byte> buffer, std::chrono::milliseconds xFerTimeout){
+    std::uint32_t realWriteLen;
+    CHECK_THROW(i2c_slave_write(handle.get(), reinterpret_cast<const std::uint8_t*>(buffer.data()), buffer.size(), &realWriteLen, xFerTimeout.count()));
+
+    return realWriteLen;
+}
+
+#endif
+
 } // idf
 
 #endif // __cpp_exceptions

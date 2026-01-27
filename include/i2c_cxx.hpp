@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <type_traits>
 #ifndef __cpp_exceptions
 #error I2C class can only be used when __cpp_exceptions is enabled. Enable CONFIG_COMPILER_CXX_EXCEPTIONS in Kconfig
@@ -77,7 +78,7 @@ enum class I2CPort : i2c_port_num_t{
 #endif
 };
 
-class WriteOperation final : i2c_operation_job_t {
+struct WriteOperation final : i2c_operation_job_t {
 public:
     WriteOperation(bool ackCheck, std::span<const std::byte> data) :
         i2c_operation_job_t(i2c_operation_job_t{.command = i2c_master_command_t::I2C_MASTER_CMD_WRITE,
@@ -89,9 +90,9 @@ public:
 static_assert(std::is_pointer_interconvertible_base_of_v<i2c_operation_job_t, WriteOperation>);
 static_assert(sizeof(i2c_operation_job_t) == sizeof(WriteOperation));
 
-class ReadOperation final : i2c_operation_job_t {
+struct ReadOperation final : i2c_operation_job_t {
 public:
-    enum class AckValue : std::underlying_type_t<i2c_ack_value_t> {
+    enum struct AckValue : std::underlying_type_t<i2c_ack_value_t> {
         Ack = I2C_ACK_VAL,  /**< Acknowledge (ACK) signal */
         Nack = I2C_NACK_VAL, /**< Not Acknowledge (NACK) signal */
     };
@@ -106,14 +107,14 @@ public:
 static_assert(std::is_pointer_interconvertible_base_of_v<i2c_operation_job_t, ReadOperation>);
 static_assert(sizeof(i2c_operation_job_t) == sizeof(ReadOperation));
 
-class StartOperation final : i2c_operation_job_t {
+struct StartOperation final : i2c_operation_job_t {
 public:
     StartOperation() : i2c_operation_job_t(i2c_operation_job_t{.command = i2c_master_command_t::I2C_MASTER_CMD_START, .read = {}}){}
 };
 static_assert(std::is_pointer_interconvertible_base_of_v<i2c_operation_job_t, StartOperation>);
 static_assert(sizeof(i2c_operation_job_t) == sizeof(StartOperation));
 
-class StopOperation final : i2c_operation_job_t {
+struct StopOperation final : i2c_operation_job_t {
 public:
     StopOperation() : i2c_operation_job_t(i2c_operation_job_t{.command = i2c_master_command_t::I2C_MASTER_CMD_STOP, .read = {}}){}
 };
@@ -123,15 +124,15 @@ static_assert(sizeof(i2c_operation_job_t) == sizeof(StopOperation));
 class I2CMasterDevice final {
     using MasterDeviceType = std::remove_pointer_t<i2c_master_dev_handle_t>;
 
-    I2CMasterDevice(i2c_master_dev_handle_t h) : deviceHandle(h, [](i2c_master_dev_handle_t h){CHECK_THROW(i2c_master_bus_rm_device(h));}){}
+    I2CMasterDevice(i2c_master_dev_handle_t h) : handle(h, [](i2c_master_dev_handle_t h){CHECK_THROW(i2c_master_bus_rm_device(h));}){}
 public:
 
     template<I2CPort PORT>
     friend class I2CMasterBus;
 
-    void transmit(const std::span<const std::byte> writeBuffer, std::chrono::milliseconds xFerTimeout);
-    void multiBufferTransmit(const std::span<i2c_master_transmit_multi_buffer_info_t> writeBuffers, std::chrono::milliseconds xFerTimeout);
-    void transmitReceive(const std::span<const std::byte> writeBuffer, std::span<std::byte> readBuffer, std::chrono::milliseconds xFerTimeout);
+    void transmit(std::span<const std::byte> writeBuffer, std::chrono::milliseconds xFerTimeout);
+    void multiBufferTransmit(std::span<i2c_master_transmit_multi_buffer_info_t> writeBuffers, std::chrono::milliseconds xFerTimeout);
+    void transmitReceive(std::span<const std::byte> writeBuffer, std::span<std::byte> readBuffer, std::chrono::milliseconds xFerTimeout);
     void receive(std::span<std::byte> readBuffer, std::chrono::milliseconds xFerTimeout);
 
     template < class OnTransDone >
@@ -143,13 +144,13 @@ public:
     void executeDefinedOperations(std::span<i2c_operation_job_t> operations, std::chrono::milliseconds xFerTimeout);
 
 private:
-    std::shared_ptr<MasterDeviceType> deviceHandle;
+    std::shared_ptr<MasterDeviceType> handle;
 };
 
 template < class OnTransDone >
     requires std::convertible_to< OnTransDone, decltype(i2c_master_event_callbacks_t::on_trans_done) >
 void I2CMasterDevice::registerEventCallbacks(OnTransDone&& onTransDone, void* userData){
-    CHECK_THROW(i2c_master_register_event_callbacks(deviceHandle.get(), {.on_trans_done = onTransDone}, userData));
+    CHECK_THROW(i2c_master_register_event_callbacks(handle.get(), {.on_trans_done = onTransDone}, userData));
 }
 
 template<I2CPort PORT>
@@ -278,5 +279,43 @@ void I2CMasterBus<PORT>::waitAllDone(std::chrono::milliseconds timeout){
 
 #if CONFIG_SOC_I2C_SUPPORT_SLAVE
 
+class I2CSlaveDevice{
+    using SlaveDeviceType = std::remove_pointer_t<i2c_slave_dev_handle_t>;
+public:
+    I2CSlaveDevice(I2CPort port,
+                   SDA_GPIO sdaIoNum,
+                   SCL_GPIO sclIoNum,
+                   i2c_clock_source_t clkSource,
+                   uint32_t sendBufDepth,
+                   uint32_t receiveBufDepth,
+                   I2CAddress addr,
+                   i2c_addr_bit_len_t addrBitLen,
+                   int intrPriority,
+                   bool enableInternalPullup,
+                   bool allowPd
+#if SOC_I2C_SLAVE_SUPPORT_BROADCAST
+                   ,uint32_t broadcast_en
+#endif
+                   );
+
+
+    std::uint32_t write(std::span<const std::byte> buffer, std::chrono::milliseconds xFerTimeout);
+
+    template < class OnRequest, class OnReceive>
+        requires std::convertible_to<OnRequest, decltype(i2c_slave_event_callbacks_t::on_request)>
+              && std::convertible_to<OnReceive, decltype(i2c_slave_event_callbacks_t::on_receive)>
+    void registerEventCallbacks(OnRequest&& onRequestCb, OnReceive&& onReceiveCb, void* userData);
+
+private:
+    std::shared_ptr<SlaveDeviceType> handle;
+};
+
+template < class OnRequest, class OnReceive>
+    requires std::convertible_to<OnRequest, decltype(i2c_slave_event_callbacks_t::on_request)>
+          && std::convertible_to<OnReceive, decltype(i2c_slave_event_callbacks_t::on_receive)>
+void I2CSlaveDevice::registerEventCallbacks(OnRequest&& onRequestCb, OnReceive&& onReceiveCb, void* userData){
+    const i2c_slave_event_callbacks_t cbs = {.on_request = onRequestCb, .on_receive = onReceiveCb};
+    CHECK_THROW(i2c_slave_register_event_callbacks(handle.get(), &cbs, userData));
+}
 #endif // CONFIG_SOC_I2C_SUPPORT_SLAVE
 } // idf
