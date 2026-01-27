@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include "driver/i2c_master.h"
+#include "esp_exception.hpp"
 #ifdef __cpp_exceptions
 
 #include "i2c_cxx.hpp"
@@ -52,6 +54,29 @@ I2CAddress::I2CAddress(uint8_t addr) : StrongValueComparable<uint8_t> (addr)
     }
 }
 
+void I2CMasterDevice:: transmit(const std::span<const std::byte> writeBuffer, std::chrono::milliseconds xFerTimeout){
+    CHECK_THROW(i2c_master_transmit(deviceHandle.get(), reinterpret_cast<const std::uint8_t*>(writeBuffer.data()), writeBuffer.size(), xFerTimeout.count()));
+}
+
+void I2CMasterDevice:: multiBufferTransmit(const std::span<i2c_master_transmit_multi_buffer_info_t> writeBuffers, std::chrono::milliseconds xFerTimeout){
+    CHECK_THROW(i2c_master_multi_buffer_transmit(deviceHandle.get(), writeBuffers.data(), writeBuffers.size(), xFerTimeout.count()));
+}
+
+void I2CMasterDevice:: transmitReceive(const std::span<const std::byte> writeBuffer, std::span<std::byte> readBuffer, std::chrono::milliseconds xFerTimeout){
+    CHECK_THROW(i2c_master_transmit_receive(deviceHandle.get(), reinterpret_cast<const std::uint8_t*>(writeBuffer.data()), writeBuffer.size(), reinterpret_cast<std::uint8_t*>(readBuffer.data()), readBuffer.size(), xFerTimeout.count()));
+}
+
+void I2CMasterDevice:: receive(std::span<std::byte> readBuffer, std::chrono::milliseconds xFerTimeout){
+    CHECK_THROW(i2c_master_receive(deviceHandle.get(), reinterpret_cast<std::uint8_t*>(readBuffer.data()), readBuffer.size(), xFerTimeout.count()));
+}
+
+void I2CMasterDevice::changeAddress(I2CAddress address, std::chrono::milliseconds xFerTimeout){
+    CHECK_THROW(i2c_master_device_change_address(deviceHandle.get(), address.get_value(), xFerTimeout.count()));
+}
+
+void I2CMasterDevice::executeDefinedOperations(std::span<i2c_operation_job_t> operations, std::chrono::milliseconds xFerTimeout){
+    CHECK_THROW(i2c_master_execute_defined_operations(deviceHandle.get(), operations.data(), operations.size(), xFerTimeout.count()));
+}
 } // idf
 
 #endif // __cpp_exceptions
