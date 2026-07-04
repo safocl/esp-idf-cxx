@@ -78,7 +78,7 @@ enum class I2CPort : i2c_port_num_t{
 #endif
 };
 
-struct WriteOperation final : i2c_operation_job_t {
+struct WriteOperation : i2c_operation_job_t {
 public:
     WriteOperation(bool ackCheck, std::span<const std::byte> data) :
         i2c_operation_job_t(i2c_operation_job_t{.command = i2c_master_command_t::I2C_MASTER_CMD_WRITE,
@@ -90,7 +90,7 @@ public:
 static_assert(std::is_pointer_interconvertible_base_of_v<i2c_operation_job_t, WriteOperation>);
 static_assert(sizeof(i2c_operation_job_t) == sizeof(WriteOperation));
 
-struct ReadOperation final : i2c_operation_job_t {
+struct ReadOperation : i2c_operation_job_t {
 public:
     enum struct AckValue : std::underlying_type_t<i2c_ack_value_t> {
         Ack = I2C_ACK_VAL,  /**< Acknowledge (ACK) signal */
@@ -107,21 +107,21 @@ public:
 static_assert(std::is_pointer_interconvertible_base_of_v<i2c_operation_job_t, ReadOperation>);
 static_assert(sizeof(i2c_operation_job_t) == sizeof(ReadOperation));
 
-struct StartOperation final : i2c_operation_job_t {
+struct StartOperation : i2c_operation_job_t {
 public:
     StartOperation() : i2c_operation_job_t(i2c_operation_job_t{.command = i2c_master_command_t::I2C_MASTER_CMD_START, .read = {}}){}
 };
 static_assert(std::is_pointer_interconvertible_base_of_v<i2c_operation_job_t, StartOperation>);
 static_assert(sizeof(i2c_operation_job_t) == sizeof(StartOperation));
 
-struct StopOperation final : i2c_operation_job_t {
+struct StopOperation : i2c_operation_job_t {
 public:
     StopOperation() : i2c_operation_job_t(i2c_operation_job_t{.command = i2c_master_command_t::I2C_MASTER_CMD_STOP, .read = {}}){}
 };
 static_assert(std::is_pointer_interconvertible_base_of_v<i2c_operation_job_t, StopOperation>);
 static_assert(sizeof(i2c_operation_job_t) == sizeof(StopOperation));
 
-class I2CMasterDevice final {
+class I2CMasterDevice {
     using MasterDeviceType = std::remove_pointer_t<i2c_master_dev_handle_t>;
 
     I2CMasterDevice(i2c_master_dev_handle_t h) : handle(h, [](i2c_master_dev_handle_t h){CHECK_THROW(i2c_master_bus_rm_device(h));}){}
@@ -154,7 +154,7 @@ void I2CMasterDevice::registerEventCallbacks(OnTransDone&& onTransDone, void* us
 }
 
 template<I2CPort PORT>
-class I2CMasterBus final  {
+class I2CMasterBus  {
 
     static_assert(PORT == I2CPort::I2C0
 #if SOC_HP_I2C_NUM == 2
